@@ -1,0 +1,143 @@
+# AKB as we run it: everything built from this checkout, PostgreSQL Native,
+# Redis for the event stream, and a small local model server for embeddings
+# and reranking.
+#
+#   deploy/live/prepare.sh                                  # once
+#   docker compose -f docker-compose.live.yaml up -d --build
+name: akb
+
+x-backend: &backend
+  image: akb:live
+  restart: unless-stopped
+  volumes:
+    - ./deploy/live/config:/etc/akb:ro
+  tmpfs:
+    - /data/vaults:ro
+
+services:
+  postgres:
+    image: akb-postgres:live
+    build:
+      context: deploy/postgres
+    environment:
+      POSTGRES_DB: akb
+      POSTGRES_USER: akb
+      POSTGRES_PASSWORD: akb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U akb -d akb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: docker.io/dappros/minio@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+    command: server /data --address :9000 --console-address :9001
+    environment:
+      MINIO_ROOT_USER: akb-local
+      MINIO_ROOT_PASSWORD: akb-local-secret
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio-bootstrap:
+    image: docker.io/dappros/minio@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 akb-local akb-local-secret &&
+      mc mb -p local/akb-files &&
+      echo 'akb-files bucket ready'
+      "
+
+  native-bootstrap:
+    <<: *backend
+    command: ["python", "-m", "app.cli", "initialize-postgres-native"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    build: ./backend
+    environment:
+      AKB_PROCESS_ROLE: api
+      AKB_TOKENIZER_PROCESSES: "1"
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=8)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      native-bootstrap:
+        condition: service_completed_successfully
+      minio-bootstrap:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      models:
+        condition: service_started
+    ports:
+      - "${BACKEND_PORT:-20800}:8000"
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker_main"]
+    environment:
+      AKB_PROCESS_ROLE: worker
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker_health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
+  frontend:
+    image: akb-frontend:live
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-20801}:3000"
+    restart: unless-stopped
+
+  # A small OpenAI-compatible model server: embeddings and Cohere-style reranking.
+  models:
+    image: akb-models:live
+    build: deploy/live/models
+    ports:
+      - "${MODELS_PORT:-20803}:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
