@@ -27,5 +27,4 @@ run() { docker run --rm -v "$PWD/$c:/installation" akb:live python -m app.cli "$
 run generate-local-session-keyset --output-dir /installation/local-session
 run prepare-native-config --source /installation/template.yaml --secret /installation/secret.yaml \
   --output /installation/app.yaml --tenant-id live --namespace akb --image-digest "${id##*@}"
-docker run --rm -v "$PWD/$c:/installation" akb:live chmod -R a+rX /installation
 echo prepared
