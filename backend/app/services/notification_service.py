@@ -91,7 +91,7 @@ async def process_work(conn, work):
 
 
 async def cleanup(conn):
-    days = settings.notification_retention_days
+    days = min(settings.notification_retention_days, 7)
     await conn.execute("DELETE FROM user_notifications WHERE updated_at < now()-make_interval(days => $1)", days)
     # Pending and failed jobs remain observable. Delivery keys outlive retained
     # completed jobs, so cleanup can never permit a queued replay to duplicate.
