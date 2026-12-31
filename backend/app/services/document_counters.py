@@ -91,35 +91,6 @@ _INSTANCE_COUNT_NATIVE = (
     "WHERE surface = 'document' AND lifecycle = 'live'"
 )
 
-# ── per-collection totals ────────────────────────────────────
-#
-# `collections.doc_count` counts a collection's DIRECT children only
-# (`increment_count` is called with the document's own `collection_id`), so
-# this reproduces that and not a subtree total. The parent path is cut off
-# each resource path rather than matched with `LIKE c.path || '/%'`: one
-# grouped index scan instead of a per-collection predicate, and no LIKE
-# metacharacter to escape — `_` is a wildcard and is ordinary in a path.
-# A vault-root document has no separator and no collection, and is excluded.
-
-_COLLECTION_TOTALS_NATIVE = """
-    SELECT substring(
-               r.current_path from 1
-               for length(r.current_path) - position('/' in reverse(r.current_path))
-           ) AS collection_path,
-           COUNT(*) AS doc_count,
-           MAX(r.updated_at) AS last_updated
-      FROM native_resources r
-     WHERE r.namespace_id = $1
-       AND r.surface = 'document'
-       AND r.lifecycle = 'live'
-       AND position('/' in r.current_path) > 0
-"""
-# Browsing into a subtree only renders the collections under it, so scope the
-# scan the same way rather than grouping the whole vault every time. Measured
-# on one installation, unscoped on a 50,850-document vault: 118 ms.
-_COLLECTION_TOTALS_PREFIX_CLAUSE = "       AND r.current_path LIKE $2 ESCAPE '\\'\n"
-_COLLECTION_TOTALS_GROUP_BY = "     GROUP BY 1\n"
-
 
 def native_documents_are_authoritative() -> bool:
     """True when the native ledger, not the legacy catalog, holds documents.
@@ -198,14 +169,23 @@ async def collection_document_totals(
     """
     if not native_documents_are_authoritative():
         return None
-    sql = _COLLECTION_TOTALS_NATIVE
-    params: list = [vault_id]
-    if prefix:
-        from app.util.text import like_escape
-
-        params.append(like_escape(prefix) + "/%")
-        sql += _COLLECTION_TOTALS_PREFIX_CLAUSE
-    sql += _COLLECTION_TOTALS_GROUP_BY
+    totals: dict[str, tuple[int, datetime | None]] = {}
     async with pool.acquire() as conn:
-        rows = await conn.fetch(sql, *params)
-    return {r["collection_path"]: (int(r["doc_count"]), r["last_updated"]) for r in rows}
+        paths = await conn.fetch("SELECT path FROM collections WHERE vault_id = $1", vault_id)
+        for row in paths:
+            path = row["path"]
+            if prefix and not path.startswith(prefix + "/"):
+                continue
+            count = await conn.fetchval(
+                "SELECT COUNT(*) FROM native_resources WHERE namespace_id = $1 AND surface = 'document' "
+                "AND lifecycle = 'live' AND regexp_replace(current_path, '/[^/]*$', '') = $2",
+                vault_id, path,
+            )
+            last = await conn.fetchval(
+                "SELECT MAX(updated_at) FROM native_resources WHERE namespace_id = $1 AND surface = 'document' "
+                "AND lifecycle = 'live' AND regexp_replace(current_path, '/[^/]*$', '') = $2",
+                vault_id, path,
+            )
+            if count:
+                totals[path] = (int(count), last)
+    return totals
