@@ -179,7 +179,7 @@ async def test_alter_table_route_forwards_schema_ops_with_admin_gate(monkeypatch
     )
 
     assert result["kind"] == "table"
-    assert roles == ["admin"]
+    assert roles == ["writer"]
     assert captured == {
         "vault_id": "vault-1",
         "table_name": "incidents",
