@@ -1793,19 +1793,9 @@ def _log_response_size(tool: str, encoded: str, *, duration_ms: int) -> None:
         pass
 
 
-def _is_error_envelope(result: object) -> bool:
-    """True when a tool's result is the canonical ``err()`` envelope.
-
-    MCP reports a tool execution error inside the result with ``isError: true``;
-    AKB's refusals travel as ``{"error": <message>, "code": <code>, ...}``, so
-    the flag follows the envelope. The body stays exactly as it was, and clients
-    that read it keep working.
-    """
-    return (
-        isinstance(result, dict)
-        and isinstance(result.get("error"), str)
-        and isinstance(result.get("code"), str)
-    )
+def _tool_result(encoded: str) -> CallToolResult:
+    """One text block holding the JSON answer, whatever the answer is."""
+    return CallToolResult(content=[TextContent(type="text", text=encoded)])
 
 
 async def call_tool(name: str, arguments: dict) -> CallToolResult:
@@ -1951,10 +1941,9 @@ async def call_tool(name: str, arguments: dict) -> CallToolResult:
             encoded,
             duration_ms=int((time.perf_counter() - started) * 1000),
         )
-        is_error = _is_error_envelope(result)
-        if is_error:
+        if isinstance(result, dict) and "error" in result:
             capture_error_code(result.get("code"))
-        return CallToolResult(content=[TextContent(type="text", text=encoded)], is_error=is_error)
+        return _tool_result(encoded)
     except Exception as e:
         # Last-resort envelope so the canonical {error, code, ...} shape
         # introduced in 0.5.6 holds for every response path — including
@@ -1990,15 +1979,7 @@ async def call_tool(name: str, arguments: dict) -> CallToolResult:
             encoded,
             duration_ms=int((time.perf_counter() - started) * 1000),
         )
-        return CallToolResult(
-            content=[
-                TextContent(
-                    type="text",
-                    text=encoded,
-                )
-            ],
-            is_error=True,
-        )
+        return _tool_result(encoded)
 
 
 async def _list_tools_request(

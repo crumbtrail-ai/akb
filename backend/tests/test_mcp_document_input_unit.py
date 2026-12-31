@@ -127,6 +127,5 @@ async def test_put_failure_reaches_the_mcp_caller_with_its_own_code(raised, code
     )
 
     envelope = json.loads(response.content[0].text)
-    assert response.is_error is True
     assert envelope["code"] == code
     assert envelope.get("details") == details

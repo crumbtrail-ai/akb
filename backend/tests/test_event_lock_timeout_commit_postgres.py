@@ -112,7 +112,6 @@ async def test_a_write_that_cannot_get_the_event_lock_at_commit_is_write_busy(mo
             assert response.json()["code"] == "write_busy", name
             assert response.headers["Retry-After"] == "1", name
         body = json.loads(mcp.content[0].text)
-        assert mcp.is_error is True
         assert body["code"] == "write_busy"
         assert body["details"] == {"retry_after_secs": 1}
         # Each statement succeeded and its transaction then rolled back.
