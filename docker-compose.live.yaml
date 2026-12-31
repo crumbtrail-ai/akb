@@ -11,6 +11,7 @@ x-backend: &backend
   restart: unless-stopped
   volumes:
     - ./deploy/live/config:/etc/akb:ro
+    - audit_data:/data/audit
   tmpfs:
     - /data/vaults:ro
 
@@ -141,3 +142,4 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
+  audit_data:

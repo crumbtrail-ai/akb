@@ -17,6 +17,7 @@ sed -e 's#^embed_base_url:.*#embed_base_url: http://models:8080/v1#' \
     -e 's#^redis_url:.*#redis_url: redis://redis:6379/0#' \
     -e "s#^public_base_url:.*#public_base_url: \"${PUBLIC_URL:-http://localhost:20801}\"#" \
     config/app.yaml.example > "$c/template.yaml"
+printf '\naudit:\n  enabled: true\n  log_dir: /data/audit\n' >> "$c/template.yaml"
 sed -e "s#^system_hmac_secret:.*#system_hmac_secret: $(openssl rand -hex 32)#" \
     -e "s#^app_token_secret:.*#app_token_secret: $(openssl rand -hex 32)#" \
     -e 's#^embed_api_key:.*#embed_api_key: "local"#' \
