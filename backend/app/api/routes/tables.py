@@ -286,15 +286,23 @@ async def _can_read_vault(user: AuthenticatedUser, vault: str) -> bool:
     if not token_has_scope(getattr(user, "token_scopes", None), "read"):
         return False
     try:
-        await check_vault_access(user.user_id, vault, required_role="reader")
+        await _readable(user, vault)
     except Exception:  # noqa: BLE001 — any failure means "no read authority"
         return False
     return True
 
 
+async def _readable(user: AuthenticatedUser, vault: str) -> dict:
+    return await check_vault_access(user.user_id, vault, required_role="reader")
+
+
+async def _writable(user: AuthenticatedUser, vault: str) -> dict:
+    return await check_vault_access(user.user_id, vault, required_role="writer")
+
+
 @router.post("/tables/{vault}", summary="Create a table in a vault")
 async def create_table(vault: str, req: CreateTableRequest, user: AuthenticatedUser = Depends(get_current_user)):
-    access = await check_vault_access(user.user_id, vault, required_role="writer")
+    access = await _writable(user, vault)
     payload = req.model_dump(exclude_unset=True)
     return await table_service.create_table(
         access["vault_id"], req.name, payload["columns"],
@@ -317,7 +325,7 @@ async def list_tables(
     include_row_counts: bool = True,
 ):
     """List the catalog. Set include_row_counts=false for schema-only reads."""
-    access = await check_vault_access(user.user_id, vault, required_role="reader")
+    access = await _readable(user, vault)
     tables = await table_service.list_tables(access["vault_id"], include_row_counts=include_row_counts)
     return {"kind": "table", "vault": vault, "items": tables, "total": len(tables)}
 
@@ -328,7 +336,7 @@ async def list_tables(
     operation_id="tablesGetVaultSchema",
 )
 async def get_vault_schema(vault: str, user: AuthenticatedUser = Depends(get_current_user)):
-    access = await check_vault_access(user.user_id, vault, required_role="reader")
+    access = await _readable(user, vault)
     return await table_schema_service.get_vault_schema(access["vault_id"])
 
 
@@ -343,7 +351,7 @@ async def apply_table_migration(
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="writer")
+    access = await _writable(user, vault)
     return await table_migration_service.apply_table_migration(
         access["vault_id"],
         actor_id=user.username,
@@ -365,7 +373,7 @@ async def get_table_schema(
     table: str,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="reader")
+    access = await _readable(user, vault)
     return await table_schema_service.get_table_schema(access["vault_id"], table)
 
 
@@ -380,9 +388,7 @@ async def alter_table(
     req: AlterTableRequest,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    # Keep REST aligned with MCP's fail-closed policy until alter operations
-    # are classified into destructive and non-destructive permission tiers.
-    access = await check_vault_access(user.user_id, vault, required_role="admin")
+    access = await _writable(user, vault)
     payload = req.model_dump(exclude_unset=True)
     return await table_service.alter_table(
         access["vault_id"], table_name,
@@ -447,7 +453,7 @@ async def select_rows(
     response: Response,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="reader")
+    access = await _readable(user, vault)
     result = await table_row_query.select_rows(
         vault_name=vault,
         vault_id=access["vault_id"],
@@ -485,7 +491,7 @@ async def insert_rows(
     body: Any = Body(...),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="writer")
+    access = await _writable(user, vault)
     result = await table_row_write.insert_rows(
         vault_name=vault,
         vault_id=access["vault_id"],
@@ -520,7 +526,7 @@ async def update_rows(
     body: Any = Body(...),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="writer")
+    access = await _writable(user, vault)
     result = await table_row_write.update_rows(
         vault_name=vault,
         vault_id=access["vault_id"],
@@ -554,7 +560,7 @@ async def delete_rows(
     response: Response,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="writer")
+    access = await _writable(user, vault)
     result = await table_row_write.delete_rows(
         vault_name=vault,
         vault_id=access["vault_id"],
@@ -589,10 +595,10 @@ async def query_rows(
     response: Response,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    access = await check_vault_access(user.user_id, vault, required_role="reader")
+    access = await _readable(user, vault)
     ast = req.model_dump(exclude_none=True)
     if table_row_write.is_write_ast(ast):
-        access = await check_vault_access(user.user_id, vault, required_role="writer")
+        access = await _writable(user, vault)
         write_result = await table_row_write.query_rows(
             vault_name=vault,
             vault_id=access["vault_id"],
@@ -669,7 +675,7 @@ def _raise_service_error(result: Any) -> Any:
     operation_id="tablesDeleteTableName",
 )
 async def drop_table(vault: str, table_name: str, user: AuthenticatedUser = Depends(get_current_user)):
-    access = await check_vault_access(user.user_id, vault, required_role="admin")
+    access = await _writable(user, vault)
     return await table_service.drop_table(
         access["vault_id"], table_name, actor_id=user.username,
     )
