@@ -164,6 +164,8 @@ class DocumentResponse(BaseModel):
     # `get_at_commit` so the caller (UI banner, agent prompt) can warn
     # that title/type/tags/etc. may not match the body.
     metadata_is_current: bool = False
+    # Words in `content`, for the reading time.
+    word_count: int = 0
 
 
 class DocumentPutResponse(BaseModel):
