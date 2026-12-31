@@ -10,7 +10,7 @@ import logging
 import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from app.services.role_authority import role_authority_transaction
@@ -718,7 +718,7 @@ class DocumentService:
 
         vault_id = checked_vault_id(req.vault, await vault_repo.get_id_by_name(req.vault))
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         # Generate the doc id up front so a collision can disambiguate the path
         # with the doc's short form. The clean path is used when the slug is
         # free; a `-{shortid}` suffix is appended ONLY on collision — the
@@ -1216,7 +1216,7 @@ class DocumentService:
         return response
 
     async def _update_locked(self, *, req, agent_id, vault, vault_id, doc_repo, row, conn) -> DocumentPutResponse:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         pg_doc_id = row["id"]
         file_path = row["path"]
 
@@ -1529,7 +1529,7 @@ class DocumentService:
                 conn, vault_name=vault, path=new_path,
             )
 
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             live_asset_ids = await asset_service.list_live_document_asset_ids(
                 conn, owner=DocumentAssetOwner(vault_id=vault_id, document_id=pg_doc_id),
             )
@@ -1738,7 +1738,7 @@ class DocumentService:
         self, *, vault, vault_id, row, doc_repo,
         old_string, new_string, replace_all, message, agent_id, conn,
     ) -> DocumentPutResponse:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         pg_doc_id = row["id"]
         file_path = row["path"]
 
@@ -1967,7 +1967,7 @@ class DocumentService:
         )
 
         if collection_id:
-            await coll_repo.decrement_count(collection_id, datetime.now(timezone.utc), conn=conn)
+            await coll_repo.decrement_count(collection_id, datetime.now(UTC), conn=conn)
 
         # The Vault's event lock is already held, taken before the Git
         # commit, so this insert does not wait for it.

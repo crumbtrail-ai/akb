@@ -36,7 +36,7 @@ import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal, get_args
 
 from app.db.postgres import get_pool
@@ -476,12 +476,12 @@ class AgentMemoryService:
             started_at = existing["created_at"]
         else:
             is_new = True
-            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            today = datetime.now(UTC).strftime("%Y-%m-%d")
             coll_path = session_collection_path(today, agent_safe, sid_safe)
             await self._create_session_collection(
                 memory_vault, coll_path, body, session_id, agent_safe,
             )
-            started_at = datetime.now(timezone.utc)
+            started_at = datetime.now(UTC)
 
         injected = await self._build_injected_context(
             memory_vault, body.parent_session_id, limit=DEFAULT_RECALL_LIMIT,
@@ -554,7 +554,7 @@ class AgentMemoryService:
             # plugin.
             resp = None
 
-        ended_at = datetime.now(timezone.utc)
+        ended_at = datetime.now(UTC)
         duration = body.duration_seconds
         if duration is None and existing.get("created_at"):
             delta = ended_at - existing["created_at"]
@@ -595,7 +595,7 @@ class AgentMemoryService:
             raise NotFoundError("agent session", session_id)
         coll_path = existing["path"]
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         n = await self._count_snapshots(memory_vault, coll_path)
         slug = f"snapshot-{n + 1:03d}"
         cause = body.cause or "manual"

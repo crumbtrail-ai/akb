@@ -1,7 +1,7 @@
 """Authorize every public mint path; PAT credentials cannot mint children."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 import uuid
 
@@ -42,5 +42,5 @@ async def validate_locked_issuer(conn, issuer: AuthenticatedUser, row, *, admin_
     if (token is None or token["user_id"] != row["id"] or token["key_class"] != "service"
             or token["vault_scope"] is not None or uuid.UUID(issuer.token_id) not in settings.admin_token_issuer_ids
             or ("admin" not in scopes and not {"read", "write"}.issubset(scopes))
-            or (token["expires_at"] is not None and token["expires_at"] <= datetime.now(timezone.utc))):
+            or (token["expires_at"] is not None and token["expires_at"] <= datetime.now(UTC))):
         raise AKBError("The approved machine issuer is no longer valid.", 403, code="machine_token_issuer_invalid")

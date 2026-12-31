@@ -19,7 +19,7 @@ import re
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import asyncpg
@@ -923,7 +923,7 @@ async def create_table(
         )
     pool = await get_pool()
     tid = uuid.uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     collection_path = _normalize_collection_path(collection)
 
     async with admitted_connection(pool, vault_id) as conn:

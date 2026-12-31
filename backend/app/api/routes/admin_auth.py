@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -139,7 +139,7 @@ def _set_admin_cookies(
 ) -> None:
     max_age = max(
         1,
-        int((expires_at - datetime.now(timezone.utc)).total_seconds()),
+        int((expires_at - datetime.now(UTC)).total_seconds()),
     )
     secure = _secure_cookie()
     response.set_cookie(

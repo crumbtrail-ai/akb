@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import fcntl
 import json
 import os
@@ -130,7 +130,7 @@ async def cleanup_target(preparation: HostPreparationInput, receipt: PreparedTar
                 existing.append(subject)
             journal.update(phase="retiring", remaining=remaining, existing=existing,
                            readback_sha256=digest(canonical({"remaining": remaining, "existing": existing})),
-                           compensated_at=datetime.now(timezone.utc).isoformat())
+                           compensated_at=datetime.now(UTC).isoformat())
             protected_write(journal_path, journal)
         if token is not None:
             try:
@@ -142,7 +142,7 @@ async def cleanup_target(preparation: HostPreparationInput, receipt: PreparedTar
                   "target_id": str(receipt.target_id), "realm_id": str(receipt.realm_id), "issuer": receipt.issuer,
                   "config_sha256": receipt.config_sha256, "preparation_sha256": binding,
                   "source_guard": receipt.source_guard.model_dump(mode="json"),
-                  "compensated_at": journal["compensated_at"], "authority_retired_at": datetime.now(timezone.utc).isoformat(),
+                  "compensated_at": journal["compensated_at"], "authority_retired_at": datetime.now(UTC).isoformat(),
                   "deleted_owned_ids": sorted(journal["deleted"]), "remaining_owned_ids": journal["remaining"],
                   "preserved_existing_ids_sha256": ids_hash(expected_akb_ids),
                   "preserved_existing_broker_ids_sha256": ids_hash(journal["existing"]),

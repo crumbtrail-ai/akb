@@ -9,7 +9,7 @@ import logging
 import re
 import uuid
 import warnings
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from markdown_it import MarkdownIt
@@ -226,7 +226,7 @@ async def claim_document_asset_ids(
 
 
 def _revision_retain_until() -> datetime:
-    return datetime.now(timezone.utc) + timedelta(
+    return datetime.now(UTC) + timedelta(
         days=settings.document_asset_revision_retention_days,
     )
 
@@ -408,7 +408,7 @@ async def create_image_asset(
         raise
 
     target = f"{ASSET_URL_PREFIX}{file_id}"
-    expires_from = pending_created_at or datetime.now(timezone.utc)
+    expires_from = pending_created_at or datetime.now(UTC)
     unclaimed_expires_at = expires_from + timedelta(
         hours=settings.document_asset_unclaimed_ttl_hours,
     )

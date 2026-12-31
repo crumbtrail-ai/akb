@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid  # noqa: F401  — referenced in PEP 563 string annotation
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.db.postgres import get_pool
 from app.repositories.document_repo import DocumentRepository
@@ -97,7 +97,7 @@ async def _mark_failure(
 ) -> None:
     terminal = permanent or attempt_count >= MAX_RETRIES
     delay = next_attempt_delay(max(0, attempt_count - 1))
-    next_at = None if terminal else datetime.now(timezone.utc) + timedelta(seconds=delay)
+    next_at = None if terminal else datetime.now(UTC) + timedelta(seconds=delay)
     await conn.execute(
         """
         UPDATE documents
@@ -217,7 +217,7 @@ async def _process_once() -> int:
             tags=fields["tags"],
             doc_type=fields["doc_type"],
             domain=fields["domain"],
-            now=datetime.now(timezone.utc),
+            now=datetime.now(UTC),
             expected_blob=blob_sha,
         )
         if applied:

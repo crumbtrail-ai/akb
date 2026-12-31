@@ -16,7 +16,7 @@ import uuid
 import asyncpg
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from app.config import settings
@@ -124,7 +124,7 @@ def _claim_expiry(claims: Mapping[str, object], now: datetime) -> datetime:
     if type(raw_expiry) is not int:
         raise AuthenticationError("Invalid SSO token response")
     try:
-        expiry = datetime.fromtimestamp(raw_expiry, timezone.utc)
+        expiry = datetime.fromtimestamp(raw_expiry, UTC)
     except OverflowError, OSError, ValueError:
         raise AuthenticationError("Invalid SSO token response") from None
     if expiry <= now:
@@ -137,7 +137,7 @@ def _claim_issued_at(claims: Mapping[str, object]) -> datetime:
     if type(raw_issued_at) is not int:
         raise AuthenticationError("Invalid SSO token response")
     try:
-        return datetime.fromtimestamp(raw_issued_at, timezone.utc)
+        return datetime.fromtimestamp(raw_issued_at, UTC)
     except OverflowError, OSError, ValueError:
         raise AuthenticationError("Invalid SSO token response") from None
 
@@ -334,7 +334,7 @@ async def create_sso_browser_session(
     assert refresh_token is not None
     assert id_token is not None
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     session_issued_at = _claim_issued_at(principal.claims)
     access_expiry = _claim_expiry(principal.claims, now)
     absolute_expiry = now + timedelta(seconds=settings.sso_browser_session_absolute_ttl_secs)
@@ -545,7 +545,7 @@ async def _sso_browser_session_needs_refresh(token_hash: str) -> bool:
         )
     if not isinstance(access_expires_at, datetime):
         return False
-    refresh_at = datetime.now(timezone.utc) + timedelta(seconds=settings.sso_browser_session_refresh_skew_secs)
+    refresh_at = datetime.now(UTC) + timedelta(seconds=settings.sso_browser_session_refresh_skew_secs)
     return access_expires_at <= refresh_at
 
 
@@ -585,7 +585,7 @@ async def _resolve_sso_browser_session_pass(
                 token_hash,
                 session_epoch,
             )
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             if row is None:
                 invalid = True
             elif (
@@ -907,11 +907,11 @@ async def revoke_sso_browser_sessions_from_logout_token(
     ):
         raise AuthenticationError("Invalid back-channel logout token")
     try:
-        event_issued_at = datetime.fromtimestamp(issued_at, timezone.utc)
-        event_expires_at = datetime.fromtimestamp(expires_at, timezone.utc)
+        event_issued_at = datetime.fromtimestamp(issued_at, UTC)
+        event_expires_at = datetime.fromtimestamp(expires_at, UTC)
     except OverflowError, OSError, ValueError:
         raise AuthenticationError("Invalid back-channel logout token") from None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if event_expires_at <= event_issued_at or event_expires_at <= now:
         raise AuthenticationError("Invalid back-channel logout token")
     fence_expires_at = max(event_expires_at, now + _LOGOUT_FENCE_TTL)

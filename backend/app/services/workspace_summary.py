@@ -7,7 +7,7 @@ requests. The directory ACL and all four totals share one read-only snapshot.
 from __future__ import annotations
 
 import uuid
-from datetime import timezone
+from datetime import UTC
 
 from app.db.postgres import get_pool
 from app.repositories.vault_files_repo import confirmed_file_predicate
@@ -38,7 +38,7 @@ async def get_workspace_summary(user_id: str) -> dict:
     result = {
         "version": 1,
         "scope": "accessible",
-        "observed_at": row["observed_at"].astimezone(timezone.utc).isoformat(),
+        "observed_at": row["observed_at"].astimezone(UTC).isoformat(),
     }
     counts = {"vault_count": len(vault_ids), **{
         field: row[field] for field in ("document_count", "table_count", "file_count")

@@ -23,7 +23,7 @@ import secrets
 import time
 import urllib.parse
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import httpx
@@ -100,7 +100,7 @@ class BrowserAuthorizationRequest:
 
 
 async def _store_issue(key: str, kind: str, payload: dict, ttl_secs: int) -> None:
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_secs)
+    expires_at = datetime.now(UTC) + timedelta(seconds=ttl_secs)
     pool = await get_pool()
     async with pool.acquire() as conn:
         # Opportunistic GC of expired rows — cheap with the expiry index,

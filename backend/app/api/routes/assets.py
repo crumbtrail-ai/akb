@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 import logging
 import uuid
 
@@ -96,7 +96,7 @@ async def document_attachment_policy(
     can use the earliest real resource expiry rather than a client constant.
     """
     await check_vault_access(user.user_id, vault, required_role="reader")
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     return {
         "kind": "attachment_policy",
         "vault": vault,

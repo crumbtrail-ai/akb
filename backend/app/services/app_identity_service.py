@@ -11,7 +11,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import asyncpg
@@ -88,8 +88,8 @@ def _validate_expiry(expires_at: datetime | None) -> datetime | None:
         return None
     if expires_at.tzinfo is None:
         raise ValidationError("expires_at must include a timezone")
-    normalized = expires_at.astimezone(timezone.utc)
-    if normalized <= datetime.now(timezone.utc):
+    normalized = expires_at.astimezone(UTC)
+    if normalized <= datetime.now(UTC):
         raise ValidationError("expires_at must be in the future")
     return normalized
 
@@ -444,7 +444,7 @@ def _create_app_token(
     credential_id: uuid.UUID,
     generation: int,
 ) -> tuple[str, datetime, str]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=settings.app_token_ttl_seconds)
     token_id = str(uuid.uuid4())
     payload = {
@@ -596,7 +596,7 @@ async def resolve_app_authorization(authorization: str) -> AppPrincipal | None:
         app_id = uuid.UUID(str(claims["sub"]))
         credential_id = uuid.UUID(str(claims["cid"]))
         generation = int(claims["gen"])
-        expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=timezone.utc)
+        expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=UTC)
     except (KeyError, TypeError, ValueError):
         return None
 

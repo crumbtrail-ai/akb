@@ -42,7 +42,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -221,7 +221,7 @@ async def health_section() -> dict:
             "missing": report["missing"],
             "unverifiable": report["unverifiable"],
             "detail": describe(report),
-            "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "checked_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         }
         _cached = payload
         _cached_at = _now()

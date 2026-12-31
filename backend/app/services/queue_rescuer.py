@@ -10,7 +10,7 @@ the queue's explicit terminal state.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.db.postgres import get_pool
 from app.services._backfill import BackfillRunner, MAX_RETRIES
@@ -135,7 +135,7 @@ async def _rescue_once() -> int:
                 rescued = 0
                 for statement in _RESCUE_STATEMENTS:
                     rescued += int(await conn.fetchval(statement, MAX_RETRIES) or 0)
-        _last_run_at = datetime.now(timezone.utc)
+        _last_run_at = datetime.now(UTC)
         _last_rescued = rescued
         _last_error = None
         if rescued:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.services.role_authority import role_authority_transaction
@@ -251,7 +251,7 @@ async def _create_table_owned(conn: Any, target: dict[str, Any], payload: dict[s
         description="",
         columns=columns,
         created_by="app-rollout-worker",
-        now=datetime.now(timezone.utc),
+        now=datetime.now(UTC),
         unique_keys=unique_keys,
         indexes=indexes,
     )
@@ -318,7 +318,7 @@ async def _run_backfill(conn: Any, target: dict[str, Any], step: dict[str, Any],
         "step": step["step_id"],
         "completed": completed,
         "total": max(previous_total, completed),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(UTC).isoformat(),
     }
     await conn.execute("UPDATE app_rollout_steps SET checkpoint=$2::jsonb, state='pending', lease_owner=NULL, lease_expires_at=NULL WHERE id=$1", step["id"], json.dumps(checkpoint, ensure_ascii=False, separators=(",", ":")))
     return False

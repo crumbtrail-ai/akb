@@ -20,7 +20,7 @@ import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from threading import Lock
 from typing import Any
@@ -165,7 +165,7 @@ def parse_expires_in(expires_in: str | None) -> datetime | None:
     if not m:
         raise ValueError(f"Invalid expires_in format: {expires_in!r}. Use '1h', '7d', '30d', or 'never'.")
     n = int(m.group(1))
-    return datetime.now(timezone.utc) + timedelta(seconds=n * _DURATION_UNITS[m.group(2)])
+    return datetime.now(UTC) + timedelta(seconds=n * _DURATION_UNITS[m.group(2)])
 
 
 # Keys passed through from the row into the public response as-is. The
@@ -1132,7 +1132,7 @@ async def resolve_publication(
         if row is None:
             raise PublicationNotFound(slug)
 
-        if row["expires_at"] is not None and row["expires_at"] <= datetime.now(timezone.utc):
+        if row["expires_at"] is not None and row["expires_at"] <= datetime.now(UTC):
             raise PublicationExpired()
 
         if row["password_hash"] and not bypass_password:
@@ -1174,7 +1174,7 @@ async def resolve_publication(
                     row["id"],
                 )
                 if cur is not None and cur["expires_at"] is not None and \
-                        cur["expires_at"] <= datetime.now(timezone.utc):
+                        cur["expires_at"] <= datetime.now(UTC):
                     raise PublicationExpired()
                 raise PublicationViewLimitReached()
             # Reflect the post-increment counter back so the response is

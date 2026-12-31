@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import redis.asyncio as redis_async
@@ -175,7 +175,7 @@ async def _mark_published(conn, event_id: int) -> None:
 async def _mark_failure(conn, event_id: int, attempt_count: int, error: str) -> None:
     terminal = attempt_count >= MAX_RETRIES
     delay = next_attempt_delay(max(0, attempt_count - 1))
-    next_at = None if terminal else datetime.now(timezone.utc) + timedelta(seconds=delay)
+    next_at = None if terminal else datetime.now(UTC) + timedelta(seconds=delay)
     await conn.execute(
         """
         UPDATE events

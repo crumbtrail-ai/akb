@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.db.postgres import get_pool
 from app.services._backfill import BackfillRunner, MAX_RETRIES, next_attempt_delay
@@ -86,7 +86,7 @@ async def _mark_delete_success(conn, outbox_id) -> None:
 async def _mark_delete_failure(conn, outbox_id, attempt_count: int, error: str) -> None:
     terminal = attempt_count >= MAX_RETRIES
     delay = next_attempt_delay(max(0, attempt_count - 1))
-    next_at = None if terminal else datetime.now(timezone.utc) + timedelta(seconds=delay)
+    next_at = None if terminal else datetime.now(UTC) + timedelta(seconds=delay)
     await conn.execute(
         """
         UPDATE vector_delete_outbox

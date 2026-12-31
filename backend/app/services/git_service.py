@@ -42,7 +42,7 @@ import time
 import uuid
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -1478,7 +1478,7 @@ class GitService:
                     active = None
                     continue
                 try:
-                    committed_at = datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+                    committed_at = datetime.fromtimestamp(int(epoch), tz=UTC)
                 except (TypeError, ValueError, OverflowError):
                     active = None
                     continue
@@ -1852,7 +1852,7 @@ class GitService:
                 if re.fullmatch(r"-?[0-9]+", epoch) is None:
                     raise ValueError("fixed-ref history has an invalid commit timestamp")
                 try:
-                    committed_at = datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+                    committed_at = datetime.fromtimestamp(int(epoch), tz=UTC)
                 except (ValueError, OverflowError) as exc:
                     raise ValueError("fixed-ref history has an invalid commit timestamp") from exc
 
@@ -2509,7 +2509,7 @@ class GitService:
                 active = {
                     "legacy_git_oid": oid,
                     "committed_at": datetime.fromtimestamp(
-                        int(epoch), tz=timezone.utc
+                        int(epoch), tz=UTC
                     ),
                 }
                 continue
@@ -2628,7 +2628,7 @@ class GitService:
         return {
             "legacy_git_oid": commit.hexsha,
             "committed_at": datetime.fromtimestamp(
-                commit.committed_date, tz=timezone.utc
+                commit.committed_date, tz=UTC
             ),
             "actor": metadata["agent"],
             "subject": metadata["subject"],
@@ -2701,7 +2701,7 @@ class GitService:
                     "message": entry["message"].strip(),
                     "author": entry["author"],
                     "date": datetime.fromtimestamp(
-                        entry["committed_epoch"], tz=timezone.utc
+                        entry["committed_epoch"], tz=UTC
                     ).isoformat(),
                 }
             )
@@ -2725,7 +2725,7 @@ class GitService:
                     "subject": e["subject"],
                     "author": e["author"],
                     "date": datetime.fromtimestamp(
-                        e["committed_epoch"], tz=timezone.utc
+                        e["committed_epoch"], tz=UTC
                     ).isoformat(),
                     "action": meta.get("action", ""),
                     "summary": meta.get("summary", ""),
@@ -3355,7 +3355,7 @@ class GitService:
                 "hash": c.hexsha[:12],
                 "subject": meta["subject"],
                 "author": str(c.author),
-                "date": datetime.fromtimestamp(c.committed_date, tz=timezone.utc).isoformat(),
+                "date": datetime.fromtimestamp(c.committed_date, tz=UTC).isoformat(),
                 "action": meta.get("action", ""),
                 "summary": meta.get("summary", ""),
                 "agent": meta.get("agent", str(c.author)),

@@ -14,7 +14,7 @@ import json
 import logging
 import secrets
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timezone, timedelta
 from dataclasses import dataclass
 from collections.abc import Mapping
 from typing import Any
@@ -168,7 +168,7 @@ def create_jwt(
     """
     if type(session_generation) is not int or session_generation < 0:
         raise ValueError("session_generation must be a non-negative integer")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     iat = now if not_before is None or not_before <= now else not_before
     from app.services.local_session_keys import (
         LOCAL_SESSION_JOSE_TYPE,
@@ -1337,7 +1337,7 @@ async def create_pat(
                 raise AccountSuspendedError()
             if user_row["monitoring_access"] is not None:
                 raise ForbiddenError("Monitoring accounts cannot hold API credentials")
-            issued_at = datetime.now(timezone.utc)
+            issued_at = datetime.now(UTC)
             if expires_days:
                 try:
                     expires_at = issued_at + timedelta(days=expires_days)
@@ -1345,7 +1345,7 @@ async def create_pat(
                     raise field_error("expires_days", "expiration_overflow", "Expiration is beyond the supported date range.") from None
             if expires_at is not None:
                 try:
-                    expires_at = expires_at.astimezone(timezone.utc)
+                    expires_at = expires_at.astimezone(UTC)
                 except OverflowError:
                     raise field_error("expires_at", "expiration_overflow", "Expiration is beyond the supported date range.") from None
                 if expires_at <= issued_at:
