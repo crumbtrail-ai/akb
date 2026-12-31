@@ -1,6 +1,6 @@
 """Drop the per-row updated_at triggers from vault tables.
 
-The row API sets `updated_at` in the UPDATE itself.
+The row API already sets `updated_at` in its UPDATE.
 """
 
 
