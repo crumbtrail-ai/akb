@@ -1091,14 +1091,15 @@ class SearchService:
         # Generate query embedding. When the embedding API is down we still
         # try to proceed — the hybrid path can fall back to sparse-only, and the
         # short-circuit happens later once both legs are known to be empty.
-        # Short timeout: a slow/hung embedding API must not stall interactive
-        # search for the full 60s indexing budget.
         phase_started = time.perf_counter()
-        try:
-            embeddings = await generate_embeddings([query], timeout=5.0)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("query embedding failed: %s", e)
-            embeddings = []
+        embeddings = []
+        for attempt in range(3):
+            try:
+                embeddings = await generate_embeddings([query], timeout=45.0)
+                break
+            except Exception as e:  # noqa: BLE001
+                logger.warning("query embedding failed (attempt %d): %s", attempt + 1, e)
+                await asyncio.sleep(2 * (attempt + 1))
         query_embedding = embeddings[0] if embeddings else None
         embedding_failed = bool(settings.embed_base_url) and not has_dense(query_embedding)
         if not has_dense(query_embedding):
