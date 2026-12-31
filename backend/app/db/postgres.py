@@ -595,6 +595,7 @@ async def _apply_pending_migrations(conn, applied: set[str]) -> None:
         "139_mcp_call_error_code.py",
         "140_mcp_error_diagnostic.py",
         "141_chunk_dense_missing.py",
+        "142_drop_updated_at_triggers.py",
     ):
         if filename in applied:
             continue
