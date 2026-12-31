@@ -1100,14 +1100,10 @@ class SearchService:
             logger.warning("query embedding failed: %s", e)
             embeddings = []
         query_embedding = embeddings[0] if embeddings else None
-        embedding_failed = bool(settings.embed_base_url) and not has_dense(query_embedding)
         if not has_dense(query_embedding):
             query_embedding = None
         phases["embedding"] = time.perf_counter() - phase_started
         phase_started = time.perf_counter()
-        # Unconfigured embeddings are intentional sparse-only mode. A configured
-        # endpoint returning an empty vector (or raising) lost a retrieval leg;
-        # preserve sparse hits, but report incomplete retrieval to the caller.
 
         # Always pre-filter when user_id is provided so we never leak
         # documents from vaults the user can't read.
@@ -1379,8 +1375,6 @@ class SearchService:
             allowed = set(candidate_source_ids or ())
             if any(h.source_type != document_source or h.source_id not in allowed for h in hits):
                 raise VectorStoreUnavailable("Vector driver did not honor the document candidate scope")
-        if degraded_reason is None and embedding_failed:
-            degraded_reason = "query_embedding_failed"
 
         if not hits:
             _log_search_timing(started, phases, 0)
