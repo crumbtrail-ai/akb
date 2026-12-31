@@ -99,6 +99,7 @@ from app.util.errors import (
     PERMISSION_DENIED,
     SERVICE_UNAVAILABLE,
 )
+from app.crumbtrail import Crumbtrail
 from mcp_server.http_app import mcp_app
 
 logging.basicConfig(
@@ -383,6 +384,8 @@ app.add_middleware(NoStorePublicSurfacesMiddleware)
 # This is deliberately outside the header middleware: one task owns the
 # handler and its transaction cleanup throughout disconnect cancellation.
 app.add_middleware(CancelDisconnectedReadMiddleware)
+# Outermost: names the signed-in user to the recorder beside the live app.
+app.add_middleware(Crumbtrail)
 
 
 app.include_router(auth.router, prefix="/api/v1", tags=["auth"])
