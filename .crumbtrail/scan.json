@@ -1,0 +1,7 @@
+{
+  "dockerfile": "deploy/check/Dockerfile",
+  "settings": "deploy/check/check.env",
+  "port": 8000,
+  "ready": "/readyz",
+  "freshSecrets": []
+}
