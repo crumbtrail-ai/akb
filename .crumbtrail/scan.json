@@ -3,5 +3,6 @@
   "settings": "deploy/check/check.env",
   "port": 8000,
   "ready": "/readyz",
-  "freshSecrets": []
+  "freshSecrets": [],
+  "while": ["down"]
 }
