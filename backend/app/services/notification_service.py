@@ -108,7 +108,7 @@ async def cleanup(conn):
 
 async def metadata(conn, uid):
     version = await conn.fetchval("SELECT version FROM notification_inboxes WHERE user_id=$1", uid) or 0
-    count = await conn.fetchval(f"SELECT count(*) FROM user_notifications n WHERE n.user_id=$1 AND n.read_version<n.version AND {visible()}", uid)
+    count = await conn.fetchval(f"SELECT count(*) FROM user_notifications n WHERE n.user_id=$1 AND {visible()}", uid)
     return {"supported": True, "snapshot": str(version), "unread_count": count,
             "retention_days": settings.notification_retention_days}
 
