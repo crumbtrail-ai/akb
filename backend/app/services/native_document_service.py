@@ -698,6 +698,7 @@ class NativeDocumentService(DocumentService):
             is_public=public_slug is not None,
             public_slug=public_slug,
             metadata_is_current=selected.revision_id != current.revision_id,
+            word_count=len(selected_body.split()),
         )
 
 
