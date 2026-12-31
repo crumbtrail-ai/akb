@@ -721,6 +721,7 @@ def _compile_update_set_parts(
         )
     if not set_parts:
         return err("PATCH body must include at least one mutable column.", code=INVALID_ARGUMENT)
+    set_parts.append("updated_at = NOW()")
     return set_parts
 
 
