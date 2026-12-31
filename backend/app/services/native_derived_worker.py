@@ -39,7 +39,6 @@ from app.services.document_service import _parse_markdown
 from app.services.kg_service import (
     delete_native_document_edges,
     store_document_relations,
-    sync_native_document_edge_uris,
 )
 from app.services.index_service import (
     Chunk,
@@ -783,21 +782,6 @@ class NativeDerivedWorker:
                     return 0
                 await self._drop_chunks(conn, intent["resource_id"], source_type)
                 if relations is not None:
-                    # Durable recovery for the endpoints. The facade's move hook
-                    # runs after the authoritative commit and outside it, so it
-                    # can be lost entirely — a crash between commit and hook
-                    # leaves the explicit `akb_link` rows naming a path nothing
-                    # writes to, and nothing retries. This does retry: the
-                    # intent is durable, and the sync writes the head path this
-                    # transaction already locked, so running it here is
-                    # convergent with the hook rather than a second opinion.
-                    await sync_native_document_edge_uris(
-                        conn,
-                        intent["namespace_id"],
-                        head["vault_name"],
-                        intent["resource_id"],
-                        resource["current_path"],
-                    )
                     # The graph half of the same rewrite. Passing the resource
                     # identity scopes the implicit clear to THIS document's
                     # rows, wherever they currently point — which subsumes the

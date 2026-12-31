@@ -72,7 +72,6 @@ from app.services.document_service import (
 from app.services.git_service import GitService
 from app.services.m1_pg_body_store import M1PgBodyStore
 from app.services.kg_service import (
-    sync_native_document_edge_uris,
     validate_new_structured_relation_refs,
 )
 from app.services.native_revision_service import (
