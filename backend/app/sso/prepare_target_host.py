@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import fcntl
 import hashlib
 import json
@@ -247,7 +247,7 @@ class ExistingTargetControl(KeycloakStandaloneSSOControl):
             raise fail("target_bootstrap_token_invalid") from None
         issued, expires = claims.get("iat"), claims.get("exp")
         public_root = self.preparation.issuer.rsplit("/realms/", 1)[0]
-        now = datetime.now(timezone.utc).timestamp()
+        now = datetime.now(UTC).timestamp()
         if (
             spec.keycloak_public_url != public_root
             or claims.get("iss") != public_root + "/realms/master"
@@ -641,7 +641,7 @@ async def prepare_target(preparation: HostPreparationInput, output_dir: Path, *,
             "management_client_secret": preparation.management_client_secret.get_secret_value(),
             "browser_session_key": preparation.browser_session_key.get_secret_value()}
         cohort = [member.model_dump(mode="json") for member in control.resolved_cohort]
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         receipt = {"schema_version": 1, "operation_id": str(preparation.operation_id), "org_id": str(preparation.org_id),
                    "target_id": str(preparation.target_id), "realm_id": str(preparation.realm_id),
                    "session_epoch": str(preparation.session_epoch), "realm_name": preparation.realm_name,

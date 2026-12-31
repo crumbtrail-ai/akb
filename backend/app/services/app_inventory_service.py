@@ -13,7 +13,7 @@ import hmac
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from typing import Any
 
 from app.config import settings
@@ -66,7 +66,7 @@ def _as_uuid(value: uuid.UUID | str, *, field: str) -> uuid.UUID:
 
 def _normalize_datetime(value: datetime | str | None, *, field: str) -> datetime:
     if value is None:
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
     if isinstance(value, str):
         try:
             value = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -74,7 +74,7 @@ def _normalize_datetime(value: datetime | str | None, *, field: str) -> datetime
             raise ValidationError(f"{field} must be an ISO-8601 timestamp") from exc
     if value.tzinfo is None:
         raise ValidationError(f"{field} must include a timezone")
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 def normalize_page_size(limit: int | None) -> int:
@@ -122,8 +122,8 @@ def encode_inventory_cursor(
         "scope": scope,
         "limit": normalize_page_size(limit),
         "lifecycle": lifecycle,
-        "boundary": boundary.astimezone(timezone.utc).isoformat(),
-        "last": last_created_at.astimezone(timezone.utc).isoformat(),
+        "boundary": boundary.astimezone(UTC).isoformat(),
+        "last": last_created_at.astimezone(UTC).isoformat(),
         "id": str(last_installation_id),
     }
     raw = _cursor_payload_bytes(payload)
@@ -194,7 +194,7 @@ def _safe_code(value: Any) -> str | None:
 
 def _safe_iso(value: Any) -> str | None:
     if isinstance(value, datetime):
-        value = value.astimezone(timezone.utc).isoformat()
+        value = value.astimezone(UTC).isoformat()
     if not isinstance(value, str):
         return None
     return value if len(value) <= 64 and _SAFE_ISO.fullmatch(value) else None

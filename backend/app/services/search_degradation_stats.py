@@ -48,7 +48,7 @@ import asyncio
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from app.db.postgres import get_pool
 from app.models.document import SearchResponse
@@ -117,7 +117,7 @@ _flush_failures = 0
 
 
 def _today() -> date:
-    return datetime.now(timezone.utc).date()
+    return datetime.now(UTC).date()
 
 
 def record(response: SearchResponse) -> None:

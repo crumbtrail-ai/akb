@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import time
 from typing import Any
 from urllib.parse import quote
@@ -128,7 +128,7 @@ def _realm_account(value: dict[str, Any]) -> RealmAccount:
     if type(created) is not int or created < 0:
         raise _fail("realm_accounts_invalid")
     try:
-        created_at = datetime.fromtimestamp(created / 1000, tz=timezone.utc)
+        created_at = datetime.fromtimestamp(created / 1000, tz=UTC)
     except (OverflowError, OSError, ValueError):
         raise _fail("realm_accounts_invalid") from None
     return RealmAccount(user_id=user_id, username=username, created_at=created_at)

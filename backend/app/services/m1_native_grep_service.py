@@ -1124,8 +1124,8 @@ class M1NativeGrepService:
             "regex": regex,
             "returned_docs": native.get("returned_resources", len(clean)),
             "returned_matches": native.get("returned_matches", 0),
-            "total_docs": native.get("total_resources", 0),
-            "total_matches": native.get("total_matches", 0),
+            "total_docs": len(clean),
+            "total_matches": sum(len(row["matches"]) for row in clean),
             "truncated": native.get("truncated", False),
             "results": clean,
         }

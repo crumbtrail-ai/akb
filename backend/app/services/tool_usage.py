@@ -36,7 +36,7 @@ import asyncio
 import hashlib
 import logging
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 
 from app.config import settings
@@ -273,7 +273,7 @@ def record(
                     _maxlen, _dropped,
                 )
         _queue.append(_Row(
-            occurred_at=datetime.now(timezone.utc),
+            occurred_at=datetime.now(UTC),
             tool=_clip(name) or "",
             actor_id=_clip(getattr(user, "user_id", None)),
             actor=_clip(getattr(user, "username", None)),
@@ -549,9 +549,9 @@ def purge_cutoff(now: datetime | None = None) -> datetime:
     counted: the stats sampler (``app/stats/sampler.py``) refuses to fold a
     day's call volume from rows this purge may already have reached.
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     day = (now - timedelta(days=settings.tool_usage.raw_retention_days)).date()
-    return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
 async def rollup_once() -> int:

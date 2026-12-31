@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Mapping
 from typing import Literal, TypedDict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
@@ -326,7 +326,7 @@ def _set_sso_session_cookies(
 ) -> None:
     max_age = max(
         1,
-        int((issued.expires_at - datetime.now(timezone.utc)).total_seconds()),
+        int((issued.expires_at - datetime.now(UTC)).total_seconds()),
     )
     secure = _secure_cookie()
     response.set_cookie(

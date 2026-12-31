@@ -13,7 +13,7 @@ import hashlib
 import hmac
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from app.config import settings
@@ -48,7 +48,7 @@ def _unpack(cursor: str, binding: str) -> dict:
             raise ValueError
         observed = datetime.fromisoformat(value["at"])
         created = datetime.fromisoformat(value["created"])
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if observed.tzinfo is None or created.tzinfo is None or not now - timedelta(minutes=30) <= observed <= now:
             raise ValueError
         if not isinstance(value["slug"], str) or not value["slug"] or len(value["slug"]) > 256:
@@ -87,7 +87,7 @@ async def list_directory(
         ensure_ascii=False, separators=(",", ":"),
     ).encode()).hexdigest()
     boundary = _unpack(cursor, binding) if cursor else None
-    observed = boundary["at"] if boundary else datetime.now(timezone.utc)
+    observed = boundary["at"] if boundary else datetime.now(UTC)
     pool = await get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction(isolation="repeatable_read", readonly=True):

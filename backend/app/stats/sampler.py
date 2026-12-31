@@ -30,7 +30,7 @@ difference between "no files" and "we could not measure the files".
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, assert_never
 
 from app.config import settings
@@ -133,7 +133,7 @@ def _iso(moment: datetime) -> str:
     timestamps on a multi-minute cadence, and a stable width keeps the golden
     fixture a fixed comparison rather than a regex.
     """
-    return moment.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return moment.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _present(values: dict[str, Any]) -> dict[str, Any]:
@@ -163,8 +163,8 @@ def target_activity_day(now: datetime, grace: timedelta) -> date:
     24 hours ago, so this only ever re-selects an already-closed day; it never
     reaches backwards for one that was skipped.
     """
-    today = now.astimezone(timezone.utc).date()
-    midnight_today = datetime.combine(today, time.min, tzinfo=timezone.utc)
+    today = now.astimezone(UTC).date()
+    midnight_today = datetime.combine(today, time.min, tzinfo=UTC)
     if now < midnight_today + grace:
         return today - timedelta(days=2)
     return today - timedelta(days=1)
@@ -231,7 +231,7 @@ async def _fold_activity_day(conn, now: datetime) -> None:
     """
     grace = timedelta(minutes=settings.stats.activity_grace_minutes)
     day = target_activity_day(now, grace)
-    window_start = datetime.combine(day, time.min, tzinfo=timezone.utc)
+    window_start = datetime.combine(day, time.min, tzinfo=UTC)
     window_end = window_start + timedelta(days=1)
 
     already = await conn.fetchval("SELECT 1 FROM tenant_activity_daily WHERE day = $1", day)
@@ -427,7 +427,7 @@ async def _vector_bytes(conn) -> int | None:
 
 async def _read_storage(conn) -> dict[str, Any]:
     """Physical + logical storage, stamped with its own observation time."""
-    observed_at = datetime.now(timezone.utc)
+    observed_at = datetime.now(UTC)
     db_bytes = await conn.fetchval("SELECT pg_database_size(current_database())")
     vector_bytes = await _vector_bytes(conn)
 
@@ -473,7 +473,7 @@ async def compute(now: datetime | None = None) -> dict[str, Any]:
     retention check run against one fixed clock in tests; production passes
     nothing.
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     pool = await get_pool()
     async with pool.acquire() as conn:
         storage = await _read_storage(conn)

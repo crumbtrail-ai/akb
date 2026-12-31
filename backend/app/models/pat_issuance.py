@@ -1,5 +1,5 @@
 """Strict, versioned human PAT issuance inputs and stable field errors."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import re
 import uuid
 
@@ -113,9 +113,9 @@ class PATIssuanceRequest(NFCModel):
             raise field_error("expires_at", "expiration_conflict", "Choose either a duration or an absolute expiration.")
         if self.expires_at is not None:
             try:
-                self.expires_at = self.expires_at.astimezone(timezone.utc)
+                self.expires_at = self.expires_at.astimezone(UTC)
             except OverflowError:
                 raise field_error("expires_at", "expiration_overflow", "Expiration is beyond the supported date range.") from None
-            if self.expires_at <= datetime.now(timezone.utc):
+            if self.expires_at <= datetime.now(UTC):
                 raise field_error("expires_at", "expiration_in_past", "Expiration must be in the future.")
         return self

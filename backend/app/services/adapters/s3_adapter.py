@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 from contextvars import ContextVar
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, Iterator, NamedTuple
 
 import boto3
@@ -187,7 +187,7 @@ def _bind_signing_snapshot(request, **_kwargs):
     if snapshot is None or not request.context.get("is_presign_request"):
         return
     credentials, expiry, ttl = snapshot
-    if expiry is not None and datetime.now(timezone.utc) + timedelta(seconds=ttl) >= expiry:
+    if expiry is not None and datetime.now(UTC) + timedelta(seconds=ttl) >= expiry:
         raise StorageError("S3 session expired before signing")
     # Botocore's request-specific credential hook avoids replacing the shared
     # client's credentials. The pinned-runtime tests exercise actual SigV4.
@@ -440,7 +440,7 @@ def presign_internal_get(
     credentials, expiry = frozen_snapshot(_credential_session())
     if expiry is not None:
         remaining = int(
-            (expiry - datetime.now(timezone.utc)).total_seconds()
+            (expiry - datetime.now(UTC)).total_seconds()
         ) - _PRESIGN_CLOCK_MARGIN
         ttl = min(ttl, remaining)
     if ttl < 1:

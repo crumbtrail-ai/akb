@@ -25,7 +25,7 @@ import asyncio
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 import frontmatter
@@ -570,7 +570,7 @@ class ExternalGitService:
             # stalling the entire reconcile cursor.
             last_commit = tip_sha
         created_by = _created_by_for(remote_url)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         parent = str(PurePosixPath(path).parent)
         raw_coll = "" if parent in (".", "") else parent
@@ -793,7 +793,7 @@ class ExternalGitService:
                 if row["collection_id"]:
                     await coll_repo.decrement_count(
                         row["collection_id"],
-                        datetime.now(timezone.utc),
+                        datetime.now(UTC),
                         conn=conn,
                     )
                 await emit_event(

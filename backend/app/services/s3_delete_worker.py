@@ -21,7 +21,7 @@ import asyncio
 import logging
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.db.postgres import get_pool
 from app.exceptions import NotFoundError
@@ -145,7 +145,7 @@ async def _mark_success(conn, outbox_id) -> None:
 async def _mark_failure(conn, outbox_id, attempt_count: int, error: str) -> None:
     terminal = attempt_count >= MAX_RETRIES
     delay = next_attempt_delay(max(0, attempt_count - 1))
-    next_at = None if terminal else datetime.now(timezone.utc) + timedelta(seconds=delay)
+    next_at = None if terminal else datetime.now(UTC) + timedelta(seconds=delay)
     await conn.execute(
         """
         UPDATE s3_delete_outbox
@@ -332,7 +332,7 @@ async def _reconcile_staging_once() -> int:
         s3_adapter.list_objects_page, REPLACEMENT_STAGING_PREFIX,
         continuation_token=_staging_scan_cursor, limit=STAGING_SCAN_PAGE_SIZE,
     )
-    cutoff = datetime.now(timezone.utc) - timedelta(seconds=REPLACEMENT_STAGING_RETENTION_SECONDS)
+    cutoff = datetime.now(UTC) - timedelta(seconds=REPLACEMENT_STAGING_RETENTION_SECONDS)
     keys = [obj["Key"] for obj in objects
             if _is_replacement_staging_key(obj["Key"])
             and isinstance(obj.get("LastModified"), datetime)

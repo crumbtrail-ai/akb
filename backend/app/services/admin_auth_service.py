@@ -10,7 +10,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Mapping
 
 from app.config import settings
@@ -164,9 +164,9 @@ async def create_sso_admin_browser_session(
     if type(raw_expiry) is not int:
         raise AuthenticationError("Invalid admin identity token")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
-        id_token_expiry = datetime.fromtimestamp(raw_expiry, timezone.utc)
+        id_token_expiry = datetime.fromtimestamp(raw_expiry, UTC)
     except OverflowError, OSError, ValueError:
         raise AuthenticationError("Invalid admin identity token") from None
     configured_expiry = now + timedelta(seconds=settings.admin_browser_session_ttl_secs)

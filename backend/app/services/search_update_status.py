@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import settings
 from app.services.revision_backend import selected_document_revision_backend
@@ -47,7 +47,7 @@ def build(backfill: object, metadata: object, projection: object, current_heads:
         search_index["keyword_only"] = keyword_only
     return {
         "version": 1,
-        "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "observed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "stages": {
             # Startup is unconditional: an absent embedding URL uses sparse indexing.
             "search_index": search_index,

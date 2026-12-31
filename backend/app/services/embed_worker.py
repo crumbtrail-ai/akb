@@ -26,7 +26,7 @@ re-claimed on the next cycle.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.config import settings
 from app.db.postgres import get_pool
@@ -100,7 +100,7 @@ _reembed_paused_until: datetime | None = None
 
 
 def _reembed_paused() -> bool:
-    return _reembed_paused_until is not None and datetime.now(timezone.utc) < _reembed_paused_until
+    return _reembed_paused_until is not None and datetime.now(UTC) < _reembed_paused_until
 
 
 async def _claim_dense_missing(conn) -> list[dict]:
@@ -158,7 +158,7 @@ async def _mark_failure(pool, chunk_id, attempt_count: int, error: str) -> None:
     the batch."""
     terminal = attempt_count >= MAX_RETRIES
     delay = next_attempt_delay(max(0, attempt_count - 1))
-    next_at = None if terminal else datetime.now(timezone.utc) + timedelta(seconds=delay)
+    next_at = None if terminal else datetime.now(UTC) + timedelta(seconds=delay)
     async with pool.acquire() as c:
         async with c.transaction():
             await c.execute(
@@ -296,7 +296,7 @@ async def _process_once() -> int:
     # there is nothing to improve, and its claim already scheduled the next try.
     if reembed and not embeddings:
         global _reembed_paused_until
-        _reembed_paused_until = datetime.now(timezone.utc) + REEMBED_INTERVAL
+        _reembed_paused_until = datetime.now(UTC) + REEMBED_INTERVAL
         return native_processed
 
     # `generate_embeddings` returns either [] (batch-wide failure / not
