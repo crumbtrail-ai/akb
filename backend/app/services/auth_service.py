@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import secrets
+import time
 import uuid
 from datetime import datetime, timezone, timedelta
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ import bcrypt
 import jwt
 
 from app.services.role_authority import role_authority_transaction
+from app import crumbtrail
 from app.config import settings
 from app.db.postgres import get_pool
 from app.exceptions import (
@@ -1591,6 +1593,8 @@ async def _resolve_rest_authorization(
     for_credential_change: bool = False,
 ) -> AuthenticatedUser | None:
     _reset_request_credential_context()
+    if (recorded := await crumbtrail.run_as(lambda who: _recorded_user(who, for_credential_change))) is not None:
+        return recorded
     token = _bearer_token(authorization)
     if token is None:
         return None
@@ -1660,6 +1664,8 @@ async def resolve_tool_control_authorization(authorization: str) -> Authenticate
 async def resolve_mcp_authorization(authorization: str) -> AuthenticatedUser | None:
     """Resolve only token-store credentials or the MCP access-token profile."""
     _reset_request_credential_context()
+    if (recorded := await crumbtrail.run_as(_recorded_user)) is not None:
+        return recorded
     token = _bearer_token(authorization)
     if token is None:
         return None
@@ -1757,6 +1763,7 @@ async def _project_local_session_principal(
             if row["credential_change_required"] and not for_credential_change:
                 raise CredentialChangeRequiredError()
 
+            crumbtrail.signed_in(str(row["id"]))
             return AuthenticatedUser(
                 user_id=str(row["id"]),
                 username=row["username"],
@@ -1777,8 +1784,27 @@ async def _resolve_akb_session_jwt(token: str) -> AuthenticatedUser | None:
     return await project_verified_principal(principal)
 
 
+async def _recorded_user(recorded: str, for_credential_change: bool = False) -> AuthenticatedUser | None:
+    """The person a check replays a request as, on its private copy only (see app/crumbtrail)."""
+    pool = await get_pool()
+    if recorded.startswith("token:"):
+        token_id = uuid.UUID(recorded.removeprefix("token:"))
+        token_hash = await pool.fetchval("SELECT token_hash FROM tokens WHERE id = $1", token_id)
+        return await _resolve_pat_hash(token_hash) if token_hash else None
+    user_id = uuid.UUID(recorded)
+    generation = await pool.fetchval("SELECT session_generation FROM users WHERE id = $1", user_id)
+    claims = {"iat": int(time.time()) + 1, "exp": int(time.time()) + 3600, "session_generation": generation}
+    return await _project_local_session_principal(
+        VerifiedPrincipal(LOCAL_SESSION_RS256_V2, "crumbtrail", str(user_id), "session", claims, None),
+        for_credential_change=for_credential_change,
+    )
+
+
 async def _resolve_pat(raw_token: str) -> AuthenticatedUser | None:
-    token_hash = _hash_token(raw_token)
+    return await _resolve_pat_hash(_hash_token(raw_token))
+
+
+async def _resolve_pat_hash(token_hash: str) -> AuthenticatedUser | None:
     pool = await get_pool()
 
     async with pool.acquire() as conn:
@@ -1828,6 +1854,7 @@ async def _resolve_pat(raw_token: str) -> AuthenticatedUser | None:
         current_token_id.set(token_id)
         current_key_class.set(key_class)
         current_token_scopes.set(token_scopes)
+        crumbtrail.signed_in(str(row["user_id"]), token_id)
 
         return AuthenticatedUser(
             user_id=str(row["user_id"]),
