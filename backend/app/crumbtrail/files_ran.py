@@ -34,6 +34,14 @@ def own(path):
 
 
 def listen():
+    if os.environ.get("CRUMBTRAIL_LINES_RAN_DIR"):
+        # On a copy alone, and only there: an app that has an older set of these files starts as ever.
+        try:
+            from . import lines_ran
+        except ImportError:
+            pass
+        else:
+            lines_ran.listen()
     if not DIR:
         return
     if sys.version_info >= (3, 12):
