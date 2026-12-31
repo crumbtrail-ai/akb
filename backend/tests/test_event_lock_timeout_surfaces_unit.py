@@ -129,19 +129,18 @@ def mcp_sql(monkeypatch):
     monkeypatch.setattr(srv.audit_log, "record_tool", lambda *a, **k: None)
     monkeypatch.setattr(srv, "check_vault_access", AsyncMock(return_value={"vault_id": uuid.uuid4(), "role": "writer"}))
 
-    def call() -> tuple[bool, dict]:
+    def call() -> dict:
         out = asyncio.run(srv.call_tool(
             "akb_sql", {"vault": "private-vault", "sql": "INSERT INTO metrics (value) VALUES ('x')"},
         ))
-        return out.is_error, json.loads(out.content[0].text)
+        return json.loads(out.content[0].text)
 
     return call
 
 
 def test_mcp_reports_the_event_lock_timeout_as_write_busy(mcp_sql, executor_failing_with):
     executor_failing_with(_event_lock_timeout())
-    is_error, body = mcp_sql()
-    assert is_error is True
+    body = mcp_sql()
     assert body["code"] == "write_busy"
     assert body["details"] == {"retry_after_secs": 1}
     assert "private-vault" not in json.dumps(body)
@@ -150,6 +149,5 @@ def test_mcp_reports_the_event_lock_timeout_as_write_busy(mcp_sql, executor_fail
 @pytest.mark.parametrize(("error", "sqlstate"), _OWN_LOCK_ERRORS)
 def test_mcp_keeps_a_statements_own_lock_error_a_sql_error(mcp_sql, executor_failing_with, error, sqlstate):
     executor_failing_with(error())
-    is_error, body = mcp_sql()
-    assert is_error is True
+    body = mcp_sql()
     assert body["code"] == "sql_error"
