@@ -72,7 +72,6 @@ from app.services.document_service import (
 from app.services.git_service import GitService
 from app.services.m1_pg_body_store import M1PgBodyStore
 from app.services.kg_service import (
-    sync_native_document_edge_uris,
     validate_new_structured_relation_refs,
 )
 from app.services.native_revision_service import (
@@ -196,68 +195,6 @@ class NativeDocumentService(DocumentService):
                 "native write: collection catalog row not written for %s (vault %s)",
                 collection, vault_id, exc_info=True,
             )
-
-    async def _relink_moved_edges(
-        self, vault_id: uuid.UUID, vault: str, *, old_path: str, new_path: str,
-        resource_id: uuid.UUID | None = None,
-    ) -> None:
-        """Point the moved document's graph edges at its CURRENT path.
-
-        Explicit `akb_link` edges name a URI, and a move changes it — without
-        this an agent's links point at a path nothing writes to, and
-        `akb_relations` on the moved document comes back empty even though the
-        old URI still resolves through the move alias. Implicit body-link edges
-        are carried here too rather than left for the derived worker, which
-        would leave the old URI's rows behind until its intent is applied.
-
-        This runs AFTER the authoritative commit and outside its transaction,
-        so two moves can commit A→B→C while their hooks finish in the opposite
-        order. Replaying the old→new step is what then left the edge on the
-        intermediate path: the delayed A→B hook rewrote an endpoint the B→C
-        hook had already carried to C (akb#655). So the transition is not
-        replayed at all. The resource's head path is read under its row lock
-        and every edge that resource owns is set to it — a late or repeated run
-        writes the same value the timely one did.
-
-        ``resource_id`` is the moved resource; the caller has it. When it is
-        absent the resource is resolved from the paths, newest first. That
-        fallback is safe by construction: a path that no live resource holds
-        resolves to nothing, and a path a DIFFERENT resource has taken over
-        resolves to that resource — whose head path is the path we just looked
-        it up by, making the sync a no-op either way.
-        """
-        if old_path == new_path:
-            return
-        pool = await self._pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                # Before the Resource: a Vault delete deletes the Vault's
-                # edges and then waits for its Resources (share_vault_lifecycle).
-                await share_vault_lifecycle(conn, vault_id)
-                if resource_id is None:
-                    resource_id = await self._resource_that_held(
-                        conn, vault_id, new_path, old_path,
-                    )
-                    if resource_id is None:
-                        return
-                current_path = await conn.fetchval(
-                    """
-                    SELECT current_path FROM native_resources
-                     WHERE namespace_id = $1 AND resource_id = $2
-                       AND surface = 'document' AND lifecycle = 'live'
-                     FOR UPDATE
-                    """,
-                    vault_id, resource_id,
-                )
-                if current_path is None:
-                    # Already deleted — the delete path owns that cleanup, and
-                    # repointing a dead resource's edges would only recreate
-                    # rows it is about to drop.
-                    return
-                await sync_native_document_edge_uris(
-                    conn, vault_id, vault, resource_id, current_path,
-                    adopt_path=old_path,
-                )
 
     @staticmethod
     async def _resource_that_held(
@@ -1253,10 +1190,6 @@ class NativeDocumentService(DocumentService):
             )
             _, body = _parse_markdown(committed.text)
             break
-        await self._relink_moved_edges(
-            vault_id, vault, old_path=current.path, new_path=result.path,
-            resource_id=result.resource_id,
-        )
         await self._register_collection(vault_id, result.path)
         return DocumentPutResponse(
             uri=doc_uri(vault, result.path),
